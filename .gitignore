@@ -1,0 +1,19 @@
+# Private personal workspace, raw exports, staging, compiled outputs, and secrets
+workspace/
+raw/
+private/
+staging/
+dist/
+*.local.yaml
+*.local.json
+.env
+.env.*
+
+# Python / Packaging / OS
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+build/
+.DS_Store

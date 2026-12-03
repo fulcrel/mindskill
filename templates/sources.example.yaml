@@ -1,0 +1,51 @@
+# 复制为 sources.local.yaml 后填入本地路径与目标人物标识（*.local.yaml 已被 .gitignore 忽略）
+
+subject:
+  name: "Subject Name"
+  author_names:
+    - "Subject Name"
+  speaker_labels:
+    - "Subject Name"
+  git_author_patterns:
+    - "subject@example.com"
+  lark_open_id: "ou_target_open_id"
+  signal_preset: "general"   # general | engineering
+
+texts:
+  inputs:
+    - "/path/to/articles-or-essays"
+  require_author: false
+  min_chars: 200
+  max_link_ratio: 0.45
+
+transcripts:
+  inputs:
+    - "/path/to/interviews-or-podcasts"
+  context_window: 2
+  min_chars: 40
+
+obsidian:
+  vault_root: "/path/to/Obsidian"
+  include_dirs: []
+  exclude_dirs:
+    - "Clippings"
+    - "Templates"
+    - ".obsidian"
+  exclude_tags:
+    - "clipping"
+    - "readwise"
+    - "excerpt"
+    - "ai-raw"
+  min_chars: 200
+  max_link_ratio: 0.45
+
+git:
+  repos:
+    - "/path/to/repo"
+  since: "2024-01-01"
+  min_commit_msg_chars: 40
+
+lark:
+  space_ids: []
+  max_docs: 45
+  max_chats: 20

@@ -1,0 +1,22 @@
+# Promptfoo 离线回归评测配置模板
+# 运行前请配置模型 API Key 环境变量（严禁硬编码密钥）：
+#   npx promptfoo eval -c evals/promptfooconfig.example.yaml
+#   npx promptfoo view
+
+description: "MindSkill Senior Architect Regression Suite"
+
+prompts:
+  - file://../dist/exports/system_prompt.md
+
+providers:
+  - id: openai:chat:gpt-4.1
+    config:
+      temperature: 0.2
+
+tests:
+  - description: "示例：架构评审回归题"
+    vars:
+      prompt: "在此填入你的真实回归测试题"
+    assert:
+      - type: llm-rubric
+        value: "必须命中关键约束与判断立场，无 AI 腔且无越权审批。"
