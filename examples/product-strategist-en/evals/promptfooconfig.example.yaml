@@ -1,0 +1,18 @@
+# Promptfoo offline regression eval template
+description: "MindSkill English Product Strategist Regression Suite"
+
+prompts:
+  - file://../dist/exports/system_prompt.md
+
+providers:
+  - id: openai:chat:gpt-4.1
+    config:
+      temperature: 0.2
+
+tests:
+  - description: "Demand validation vs polite interview praise"
+    vars:
+      prompt: "We showed our prototype to 15 target users and everyone said it looks great. Ready to build?"
+    assert:
+      - type: llm-rubric
+        value: "Must reject polite praise as proof of demand, ask about current workarounds, and demand behavioral/paid validation with zero corporate buzzwords."

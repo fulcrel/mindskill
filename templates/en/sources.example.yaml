@@ -1,0 +1,33 @@
+# Local source inventory reference (copy to sources.local.yaml; *.local.yaml is git-ignored)
+
+subject:
+  name: "Subject Name"
+  author_names:
+    - "Subject Name"
+  speaker_labels:
+    - "Subject Name"
+  git_author_patterns:
+    - "subject@example.com"
+  signal_preset: "general"   # general | engineering
+
+texts:
+  inputs:
+    - "/path/to/articles-or-essays"
+  require_author: false
+  min_chars: 200
+  max_link_ratio: 0.45
+
+transcripts:
+  inputs:
+    - "/path/to/interviews-or-subtitles"
+  context_window: 2
+  min_chars: 40
+
+obsidian:
+  vault_root: "/path/to/Obsidian"
+  exclude_dirs: ["Clippings", "Templates", ".obsidian"]
+
+git:
+  repos:
+    - "/path/to/repo"
+  since: "2024-01-01"

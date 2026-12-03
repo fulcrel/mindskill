@@ -1,0 +1,22 @@
+# Promptfoo offline regression eval template
+# Set your provider API key via env var (never hardcode secrets):
+#   npx promptfoo eval -c evals/promptfooconfig.example.yaml
+#   npx promptfoo view
+
+description: "MindSkill Persona Regression Suite"
+
+prompts:
+  - file://../dist/exports/system_prompt.md
+
+providers:
+  - id: openai:chat:gpt-4.1
+    config:
+      temperature: 0.2
+
+tests:
+  - description: "Sample judgment regression test"
+    vars:
+      prompt: "Replace with a realistic question that tests this persona's core stance"
+    assert:
+      - type: llm-rubric
+        value: "Must hit the subject's key trade-offs and voice with zero generic AI clichés or boundary violations."

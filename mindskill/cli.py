@@ -54,12 +54,19 @@ def init_workspace(
     if target.exists() and any(target.iterdir()) and not force:
         raise FileExistsError(f"Target workspace already exists and is not empty: {target} (pass --force to overwrite)")
 
-    def _ignore_presets(_src: str, names: list[str]) -> list[str]:
-        return ["presets"] if "presets" in names else []
+    source_templates = (templates_dir / "en") if (language == "en" and (templates_dir / "en").exists()) else templates_dir
 
-    shutil.copytree(templates_dir, target, dirs_exist_ok=True, ignore=_ignore_presets)
+    def _ignore_special(_src: str, names: list[str]) -> list[str]:
+        ignored: list[str] = []
+        if "presets" in names:
+            ignored.append("presets")
+        if source_templates == templates_dir and "en" in names:
+            ignored.append("en")
+        return ignored
 
-    preset_dir = templates_dir / "presets" / preset
+    shutil.copytree(source_templates, target, dirs_exist_ok=True, ignore=_ignore_special)
+
+    preset_dir = source_templates / "presets" / preset
     if preset_dir.exists():
         preset_domains = preset_dir / "domains"
         if preset_domains.exists():

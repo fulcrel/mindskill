@@ -382,16 +382,22 @@ document.getElementById("btn-recompile").onclick = async () => {{
   else toast("Recompile failed");
 }};
 
-// Tabs
+// Tabs (supports URL hash #overview, #source, #exports, #evals)
+function activateTab(tabId) {{
+  const valid = ["overview", "source", "exports", "evals"];
+  const target = valid.includes(tabId) ? tabId : "overview";
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+  valid.forEach(id => {{
+    document.getElementById("tab-" + id).classList.toggle("hidden", target !== id);
+  }});
+}}
 document.querySelectorAll(".tab").forEach(btn => {{
   btn.onclick = () => {{
-    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    ["overview","source","exports","evals"].forEach(id => {{
-      document.getElementById("tab-" + id).classList.toggle("hidden", btn.dataset.tab !== id);
-    }});
+    activateTab(btn.dataset.tab);
+    if (history.replaceState) history.replaceState(null, "", "#" + btn.dataset.tab);
   }};
 }});
+if (location.hash) activateTab(location.hash.slice(1));
 
 // KPI Grid
 const stats = val.stats;

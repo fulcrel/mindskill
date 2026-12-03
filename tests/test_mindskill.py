@@ -434,10 +434,35 @@ Most mistakes come from skipping the trade-off analysis under real constraints.
 
     def test_validate_workspace_detects_clean_placeholders_and_errors(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
-        for example_name in ("product-strategist", "senior-architect"):
+        for example_name in ("product-strategist-en", "product-strategist", "senior-architect"):
             report = validate_workspace(repo_root / "examples" / example_name)
             self.assertTrue(report["ok"], f"{example_name} failed: {report['errors']}")
             self.assertEqual(report["warnings"], [], f"{example_name} warnings: {report['warnings']}")
+
+        # Verify init --lang en produces 100% English templates (general & engineering)
+        with tempfile.TemporaryDirectory() as tmp:
+            en_ws = Path(tmp) / "en-init"
+            init_workspace(en_ws, name="Ada", language="en")
+            self.assertFalse((en_ws / "en").exists())
+            for rel in ("profile/worldview.md", "profile/heuristics.md", "domains/decision-making.md"):
+                txt = (en_ws / rel).read_text(encoding="utf-8")
+                self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in txt), f"Unexpected CJK in {rel}")
+
+            en_eng = Path(tmp) / "en-eng"
+            init_workspace(en_eng, preset="engineering", name="Ada", language="en")
+            eng_doc = (en_eng / "domains" / "architecture-decision.md").read_text(encoding="utf-8")
+            self.assertIn("Architecture & Technical Decisions", eng_doc)
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in eng_doc))
+
+        # Verify English showcase sample_corpus reproduces real Stage-1 filtering cleanly
+        sample_root = repo_root / "examples" / "product-strategist-en" / "sample_corpus"
+        kept_docs, dropped_docs = filter_text_corpus([sample_root / "essays"], target_authors={"Elena Vance"})
+        self.assertEqual(len(kept_docs), 3)
+        self.assertEqual(len(dropped_docs), 3)
+        vtt_turns = load_transcript_turns([sample_root / "interviews" / "podcast_ep1.vtt"])
+        kept_turns, dropped_turns = filter_transcript_turns(vtt_turns, target_speakers=["Elena Vance"])
+        self.assertEqual(len(kept_turns), 2)
+        self.assertGreaterEqual(len(dropped_turns), 1)
 
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp) / "fresh"
