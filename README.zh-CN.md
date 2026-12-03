@@ -87,7 +87,7 @@ git clone https://github.com/heyudev/mindskill.git
 cd mindskill
 
 # 可选以可编辑模式安装 CLI 命令（或直接使用 python3 -m mindskill）
-pip install -e . --no-build-isolation
+pip install -e .
 ```
 
 也可以直接从 GitHub 安装：

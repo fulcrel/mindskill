@@ -87,7 +87,7 @@ git clone https://github.com/heyudev/mindskill.git
 cd mindskill
 
 # Optional editable CLI install (or invoke via `python3 -m mindskill`)
-pip install -e . --no-build-isolation
+pip install -e .
 ```
 
 Or install directly from GitHub:

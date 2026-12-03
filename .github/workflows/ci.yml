@@ -39,6 +39,6 @@ jobs:
 
       - name: Verify editable CLI install
         run: |
-          pip install -e . --no-build-isolation
+          pip install -e .
           mindskill --version
           mindskill --help
