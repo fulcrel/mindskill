@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mindskill"
-version = "0.2.0"
+version = "0.3.0"
 description = "Distill anyone's verified writings, transcripts, notes, Git history, or chat logs into portable, auditable, evaluable AI Agent Skills and persona bundles."
 readme = "README.md"
 requires-python = ">=3.10"

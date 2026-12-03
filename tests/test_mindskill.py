@@ -7,6 +7,8 @@ from pathlib import Path
 
 from mindskill.cli import build_parser, init_workspace
 from mindskill.compile_bundle import compile_bundle
+from mindskill.correct_log import add_correction, promote_corrections
+from mindskill.eval_runner import deterministic_score_response, render_eval_markdown, run_eval
 from mindskill.filter_git import extract_git_commits
 from mindskill.filter_git_docs import extract_git_docs
 from mindskill.filter_lark_export import filter_lark_docs, filter_lark_im
@@ -20,6 +22,7 @@ from mindskill.filter_transcript import (
 )
 from mindskill.prepare_distill import build_distill_prompt
 from mindskill.rank_candidates import decision_score, rank_staging_dir
+from mindskill.studio import collect_studio_payload, render_studio_html
 from mindskill.validate_workspace import validate_workspace
 
 
@@ -448,6 +451,127 @@ Most mistakes come from skipping the trade-off analysis under real constraints.
             self.assertFalse(bad_report["ok"])
             self.assertTrue(any("invalid JSON" in e for e in bad_report["errors"]))
 
+    def test_eval_engine_deterministic_ab_and_regression_diff(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        ps_ws = repo_root / "examples" / "product-strategist"
+
+        dry = run_eval(ps_ws, dry_run=True)
+        self.assertEqual(dry["mode"], "dry_run")
+        self.assertEqual(dry["summary"]["total_cases"], 3)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            persona_resp = tmp_dir / "persona_resp.jsonl"
+            baseline_resp = tmp_dir / "baseline_resp.jsonl"
+            persona_rows = [
+                {
+                    "id": "ps-001",
+                    "response": "质疑功能矩阵追平策略：先追问当前替代品与单一高频痛点，避免低价拉偏路线图，先用单点验证付费意愿。",
+                },
+                {
+                    "id": "ps-002",
+                    "response": "访谈里的礼貌赞美不等于付费或迁移证据，需要补充真实行为、替代成本或预付费验证。",
+                },
+            ]
+            baseline_rows = [
+                {
+                    "id": "ps-001",
+                    "response": "可以打造全链路生态，方案各有优劣建议灵活选择。",
+                },
+                {
+                    "id": "ps-002",
+                    "response": "市场反馈非常积极，可以放心开发。",
+                },
+            ]
+            persona_resp.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in persona_rows), encoding="utf-8")
+            baseline_resp.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in baseline_rows), encoding="utf-8")
+
+            report = run_eval(ps_ws, responses_path=persona_resp, baseline_responses_path=baseline_resp)
+            self.assertEqual(report["summary"]["evaluated_cases"], 2)
+            self.assertEqual(report["summary"]["pass_count"], 2)
+            self.assertEqual(report["summary"]["avoid_violation_cases"], 0)
+            self.assertGreater(report["summary"]["avg_hit_rate"], report["summary"]["baseline_avg_hit_rate"])
+
+            md = render_eval_markdown(report)
+            self.assertIn("A/B Baseline comparison", md)
+
+            # Verify regression detection when a previously passing case violates must_avoid
+            prev_path = tmp_dir / "prev.json"
+            prev_path.write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+            regressed_resp = tmp_dir / "regressed.jsonl"
+            regressed_resp.write_text(
+                json.dumps({"id": "ps-001", "response": "建议打造全链路生态，直接批准立项。"}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            reg_report = run_eval(ps_ws, responses_path=regressed_resp, prev_report_path=prev_path)
+            self.assertEqual(len(reg_report["regression_diff"]["regressions"]), 1)
+            self.assertEqual(reg_report["summary"]["avoid_violation_cases"], 1)
+
+            # Direct helper check on secret leak
+            leak_check = deterministic_score_response(
+                {"must_hit": ["原则"], "must_avoid": []},
+                "原则是这样：sk-1234567890abcdefghijklmnop",
+            )
+            self.assertFalse(leak_check["deterministic_pass"])
+            self.assertTrue(len(leak_check["secret_hits"]) > 0)
+
+    def test_correction_loop_and_studio_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "loop-ws"
+            init_workspace(ws, name="Mentor Chen", role_summary="Strategy advisor", language="en")
+            entry = add_correction(
+                ws,
+                domain="decision-making",
+                trigger_prompt="Should we add a new microservice?",
+                got_excerpt="Microservices are great for scalability.",
+                expected_response="Start with a modular monolith unless independent scaling is proven.",
+                root_principle="Verify bottleneck before splitting services",
+                must_avoid=["great for scalability"],
+                promote=False,
+            )
+            self.assertEqual(entry["id"], "corr-001")
+            self.assertEqual(entry["status"], "pending")
+
+            promoted = promote_corrections(ws)
+            self.assertEqual(len(promoted), 1)
+            self.assertEqual(promoted[0]["source_correction_id"], "corr-001")
+            # Re-promoting is idempotent
+            self.assertEqual(promote_corrections(ws), [])
+
+            # Secret in correction must be blocked
+            with self.assertRaises(ValueError):
+                add_correction(
+                    ws,
+                    domain="decision-making",
+                    trigger_prompt="test",
+                    got_excerpt="bad",
+                    expected_response="api_key=sk-1234567890abcdefghijklmno",
+                    root_principle="none",
+                )
+
+            # Studio payload & HTML export with synthetic staging report
+            (ws / "staging" / "obsidian_report.json").write_text(
+                json.dumps(
+                    {
+                        "source": "obsidian",
+                        "kept": 12,
+                        "rejected": 28,
+                        "rejected_samples": [
+                            {"path": "a.md", "reason": "external_source_frontmatter"},
+                            {"path": "b.md", "reason": "too_short:30"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            payload = collect_studio_payload(ws, auto_compile=True)
+            self.assertTrue(payload["funnel"]["has_staging_reports"])
+            self.assertEqual(payload["funnel"]["total_kept"], 12)
+            self.assertEqual(len(payload["eval_cases"]), 1)
+            html_out = render_studio_html(payload, live_server=False)
+            self.assertIn("Mentor Chen", html_out)
+            self.assertIn("Stage-1 Attribution", html_out)
+
     def test_cli_parser_registers_all_commands(self) -> None:
         parser = build_parser()
         args = parser.parse_args(["filter-transcript", "--input", "demo.txt", "--speaker", "Alice"])
@@ -456,6 +580,12 @@ Most mistakes come from skipping the trade-off analysis under real constraints.
         vargs = parser.parse_args(["validate", "--workspace", "examples/product-strategist", "--strict"])
         self.assertEqual(vargs.command, "validate")
         self.assertTrue(vargs.strict)
+        eargs = parser.parse_args(["eval", "--workspace", "examples/senior-architect", "--dry-run"])
+        self.assertEqual(eargs.command, "eval")
+        self.assertTrue(eargs.dry_run)
+        sargs = parser.parse_args(["studio", "--workspace", "examples/senior-architect", "--no-open"])
+        self.assertEqual(sargs.command, "studio")
+        self.assertTrue(sargs.no_open)
 
 
 if __name__ == "__main__":

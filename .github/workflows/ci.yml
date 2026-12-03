@@ -29,10 +29,13 @@ jobs:
           python3 -m mindskill validate --workspace examples/product-strategist --strict
           python3 -m mindskill validate --workspace examples/senior-architect --strict
 
-      - name: Compile built-in examples
+      - name: Compile, dry-run eval, and export Studio snapshot for built-in examples
         run: |
           python3 -m mindskill compile --workspace examples/product-strategist --out-dir /tmp/ci-ps
           python3 -m mindskill compile --workspace examples/senior-architect --out-dir /tmp/ci-sa
+          python3 -m mindskill eval --workspace examples/product-strategist --dry-run
+          python3 -m mindskill eval --workspace examples/senior-architect --dry-run
+          python3 -m mindskill studio --workspace examples/senior-architect --export-html /tmp/ci-studio.html
 
       - name: Verify editable CLI install
         run: |

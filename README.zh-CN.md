@@ -1,7 +1,5 @@
-# MindSkill
-
 <p align="center">
-  <strong>通过一个人的真实语料，蒸馏可审计、可评测、跨平台的思维分身与 Agent Skill。</strong>
+  <img src="docs/assets/social-preview.png" alt="MindSkill — 可审计、可测试的人格蒸馏编译器" width="100%" />
 </p>
 
 <p align="center">
@@ -15,10 +13,27 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
 </p>
 
-无论是蒸馏**你自己**（打造个人分身/第二大脑），还是蒸馏**某个人**（导师、领域专家、作家、创始人或历史人物的思维顾问），`MindSkill` 解决的是同一套核心难题：
+**MindSkill** 是一个零第三方依赖的**可审计、可测试人格蒸馏编译器**：无论是蒸馏**你自己**还是**某个人**（导师、领域专家、作家、创始人），都可以从已核实的文章、访谈逐字稿、字幕、Obsidian、Git 仓或聊天记录出发，**像维护代码一样构建、回归测试和演进一个人的思维分身**。
 
-1. **语料污染与归属混淆**：只收严格归属目标人物的高信号原话与原作（文章/笔记目录、访谈逐字稿/播客/对话记录、`.srt`/`.vtt` 字幕、Obsidian、Git 仓、飞书/Lark 文档与群聊），自动剔除剪藏、水词、重复与密钥，并将对话中的采访者/他人发言严格隔离为 `context_only`。
-2. **黑盒不可控与平台绑定**：不依赖模型微调或特定厂商平台，以本地纯 Markdown 作为唯一事实源，支持一键打包零依赖 LLM 提炼包（含无语料访谈提纲），并编译为跨平台的 **Agent Skill `.zip`（渐进披露）**、**完整/精简 System Prompt**、**知识库手册**与通用 `bundle.json`，配套离线自检、回归评测与纠偏闭环。
+---
+
+## 设计理念（Design Philosophy）
+
+现有开源人格蒸馏项目大多走两条路：**重型模型微调**（权重黑盒、绑定单一基座模型）或**纯 Prompt 技能**（把文件夹直接丢给大模型，寄希望于它不会混进剪藏和他人发言、修改后也不会跑偏）。MindSkill 坚持三条工程原则：
+
+1. **人格蒸馏首先是上下文工程，不是微调炼丹**：基座模型每季度都在免费变强，把一个人的价值观、推理顺序、表达质感与边界沉淀为**纯 Markdown + Git 源码**，才能跨模型、跨平台长期复利。
+2. **归属纯净性优先（确定性清洗 > 盲目召回）**：个人笔记和群聊里 80% 是噪音、剪藏和他人的话。MindSkill 在大模型介入前先用确定性代码做作者/说话人校验、剪藏剔除、密钥扫描，并把对话中他人发言严格锁进 `context_only`。
+3. **Persona-as-Code（可编译、可校验、可回归测试）**：每次改动 `profile/` 或 `domains/` 都应该能跑回归验证。MindSkill 内置 `validate` 自检、`eval`（确定性反 AI 腔检查 + 原生模型 vs 分身 A/B 对比 + 回归 Diff）、`correct` 纠偏升级闭环与零依赖本地 Web `studio`。
+
+---
+
+## 本地可视化预览台（MindSkill Studio · 零依赖）
+
+运行 `python3 -m mindskill studio --workspace examples/senior-architect`，即可在浏览器中查看 4 层源码、Stage-1 归属筛选漏斗、自检状态、回归评测与一键复制/下载产物：
+
+<p align="center">
+  <img src="docs/assets/studio-overview.png" alt="MindSkill Studio 界面预览" width="100%" />
+</p>
 
 ---
 
@@ -36,10 +51,10 @@
 
 | 方案 | 归属纯净性 | 可审计与迭代 | 跨平台迁移 | 回归评测可控性 |
 |---|---|---|---|---|
-| **手写 Prompt** | 靠记忆拼凑，易遗漏 | 高，但浅层易漂移 | 中 | 很少系统评测 |
+| **纯 Prompt 技能** | 靠大模型自觉分辨，易混入剪藏/他人观点 | 纯文本，但输入源难审计 | 通常绑定单一 Agent | 缺少自动化回归，越改越漂 |
 | **全量塞进 RAG** | 低（剪藏与他人发言混杂） | 低（黑盒召回不可解释） | 绑定向量库/平台 | 难定位漂移根因 |
 | **模型微调（LoRA/SFT）** | 清洗成本高 | 权重黑盒不可读 | 绑定单一基座模型 | 每次更新都要重训 |
-| **MindSkill** | **Stage-1 确定性归属校验 + `context_only` 隔离** | **100% 纯 Markdown + Git 版本化** | **一次编译 -> Agent Skill ZIP / GPT·Claude·Gemini / 工作伙伴 / JSON** | **内置 `validate` + Promptfoo 离线回归** |
+| **MindSkill** | **Stage-1 确定性归属校验 + `context_only` 隔离** | **100% 纯 Markdown + Git + Studio** | **一次编译 -> Agent Skill ZIP / GPT·Claude·Gemini / 工作伙伴 / JSON** | **内置 `validate` + `eval`（A/B 与回归 Diff）+ `correct` 闭环** |
 
 ---
 
@@ -52,18 +67,14 @@ flowchart LR
         F --> R["Stage 2 信号密度排序<br/>mindskill rank"]
         R --> P["Stage 3 提炼任务包 / 访谈提纲<br/>mindskill prepare-distill"]
         P --> M["纯 Markdown 分身资产<br/>profile/ · domains/ · cases/ · evals/"]
-        M --> V["mindskill validate<br/>完整性 · 占位符 · 密钥 · JSONL"]
-        V --> C["mindskill compile<br/>零硬编码 · 中英双语组装"]
+        M --> V["mindskill validate & eval<br/>自检 · 密钥守卫 · A/B 回归评测"]
+        V --> C["mindskill compile & studio<br/>零硬编码 · 中英双语 · 本地预览台"]
     end
 
     C --> E1["Agent Skill ZIP<br/>Claude Code · Cursor · Codex · Antigravity"]
     C --> E2["System / Compact Prompt<br/>ChatGPT · Claude · Gemini · 豆包工作伙伴"]
     C --> E3["bundle.json & 场景 Prompt<br/>自建机器人 · 私有 API · Promptfoo"]
 ```
-
-- **零第三方 Python 依赖**：仅需 Python 3.10+ 标准库即可运行，不绑定任何大模型 API。
-- **零硬编码人格 + 中英双语引擎**：编译器与提炼包支持自动检测或显式指定 `language: zh | en`（`--lang`），绝不夹带任何预设人物或行业规则。
-- **物理隔离隐私边界**：工作区（`workspace/`、`raw/`、`staging/`、`dist/`、`*.local.yaml`）默认 `.gitignore`，筛选、提炼打包、自检、编译全链路内置密钥扫描阻断。
 
 ---
 
@@ -85,19 +96,16 @@ pip install -e . --no-build-isolation
 pip install "git+https://github.com/heyudev/mindskill.git"
 ```
 
-### 2. 直接编译内置匿名范本体验产物
+### 2. 直接编译并预览内置匿名范本
 
 仓库内置两份完全匿名化的参考范本（覆盖非工程与工程两类人物）：
 - [examples/product-strategist/](examples/product-strategist/)：非工程人物范本（产品战略顾问）
 - [examples/senior-architect/](examples/senior-architect/)：工程专家范本（资深系统架构师）
 
 ```bash
-python3 -m mindskill compile \
-  --workspace examples/product-strategist \
-  --out-dir /tmp/mindskill-demo
+python3 -m mindskill compile --workspace examples/product-strategist --out-dir /tmp/mindskill-demo
+python3 -m mindskill studio --workspace examples/senior-architect
 ```
-
-产物生成在 `/tmp/mindskill-demo/exports/`，包含可直接上传的 `product-strategist-advisor.zip`、`system_prompt.md`、`persona_compact.md`、`SKILL.md` 与 `full_knowledge.md`。
 
 ### 3. 零敲命令捷径：让 AI Agent 直接驱动 MindSkill
 
@@ -127,25 +135,15 @@ python3 -m mindskill init --workspace workspace --preset engineering
 
 ```bash
 # 1) 通用文章 / 博客存档 / 书摘 / 笔记目录（Markdown / TXT）
-python3 -m mindskill filter-texts \
-  --input "/path/to/articles" \
-  --author "目标人物名字"
+python3 -m mindskill filter-texts --input "/path/to/articles" --author "目标人物名字"
 
 # 2) 访谈逐字稿 / 播客转写 / 对话记录 / SRT·VTT 字幕（自动隔离他人发言为 context_only）
-python3 -m mindskill filter-transcript \
-  --input "/path/to/interviews" \
-  --speaker "目标人物"
-
+python3 -m mindskill filter-transcript --input "/path/to/interviews" --speaker "目标人物"
 # 单人演讲/播客的无说话人标签 .srt/.vtt 字幕：
-python3 -m mindskill filter-transcript \
-  --input "/path/to/talk.srt" \
-  --speaker "目标人物" \
-  --default-speaker "目标人物"
+python3 -m mindskill filter-transcript --input "/path/to/talk.srt" --speaker "目标人物" --default-speaker "目标人物"
 
 # 3) 本地 Obsidian 笔记库（自动剔除剪藏、链接堆砌、过短碎片、他人 author 与含密钥文件）
-python3 -m mindskill filter-obsidian \
-  --vault "/path/to/Obsidian" \
-  --author "目标人物名字"
+python3 -m mindskill filter-obsidian --vault "/path/to/Obsidian" --author "目标人物名字"
 
 # 4) Git 仓提交记录与主笔 Markdown 文档（按 --author 严格校验）
 python3 -m mindskill filter-git --repo "/path/to/repos" --author "target@example.com" --since "2024-01-01"
@@ -164,28 +162,44 @@ python3 -m mindskill filter-lark \
 #### 步骤 3：信号密度排序并生成提炼任务包
 
 ```bash
-# 按判断、取舍与观点信号密度排序
 python3 -m mindskill rank --staging-dir workspace/staging --top 15
-
-# 一键打包成可直接发给任意 LLM / AI Agent 的结构化提炼提示词（自动做密钥守卫）
 python3 -m mindskill prepare-distill --workspace workspace
+
+# 若目标人物现成文字较少，可直接生成 12 题深度访谈提纲：
+python3 -m mindskill prepare-distill --workspace workspace --interview
 ```
 
-- 如果目标人物现成文字较少，也可以直接生成 12 题结构化访谈提纲：
-  ```bash
-  python3 -m mindskill prepare-distill --workspace workspace --interview
-  ```
-- 将 `workspace/staging/distill_prompt.md` 发给手头的任意大模型或 Agent，把审校后的结果写入 `workspace/profile/`、`workspace/domains/`、`workspace/cases/` 与 `workspace/evals/cases.jsonl`。
-- 如希望完全手工定制短提示词，可在 `workspace/profile/compact.md` 编写精简版，编译时会自动优先使用；未提供时由编译器从 `profile/` 动态提炼生成。
+将 `workspace/staging/distill_prompt.md` 发给手头的任意大模型或 Agent，把审校后的结果写入 `workspace/profile/`、`workspace/domains/`、`workspace/cases/` 与 `workspace/evals/cases.jsonl`。（可选在 `workspace/profile/compact.md` 编写手工精修短提示词。）
 
-#### 步骤 4：自检并编译为多端可用产物
+#### 步骤 4：自检、编译、回归评测与纠偏演进
 
 ```bash
-# 编译前一键检查缺失文件、残留占位符、密钥与 evals/cases.jsonl 格式
+# 1) 编译前一键自检缺失文件、残留占位符、密钥与 evals/cases.jsonl 格式
 python3 -m mindskill validate --workspace workspace --strict
 
-# 编译为多平台产物（支持 --lang zh|en，默认自动检测或读取 persona.yaml）
+# 2) 编译多端产物（支持 --lang zh|en，默认自动检测或读取 persona.yaml）
 python3 -m mindskill compile --workspace workspace
+
+# 3) 内置回归评测（支持任意 OpenAI 兼容接口或本地 Ollama，支持原生基座 A/B 对比与回归 Diff）
+python3 -m mindskill eval --workspace workspace --dry-run
+python3 -m mindskill eval --workspace workspace \
+  --model gpt-4.1 \
+  --compare-baseline \
+  --prev-report workspace/evals/last_report.json \
+  --fail-on-regression
+
+# 4) 实战中发现回答“不像这个人”，一条命令记录并升级为回归测试题
+python3 -m mindskill correct add --workspace workspace \
+  --domain decision-making \
+  --prompt "竞品有 12 个功能，我们要不要先花半年全补齐？" \
+  --got "建议尽快补齐功能矩阵，打造全链路生态。" \
+  --expected "反对补齐功能表，先锁 1 个高频痛点验证付费意愿。" \
+  --principle "先验证付费痛点再扩功能边界" \
+  --must-avoid "全链路生态" \
+  --promote
+
+# 5) 打开本地可视化预览台查看全部资产、漏斗与评测报告
+python3 -m mindskill studio --workspace workspace
 ```
 
 ---
@@ -197,19 +211,7 @@ python3 -m mindskill compile --workspace workspace
 | **Claude Code / Cursor / Codex / Antigravity** | 解压 `<skill_name>.zip` 到本地 skills 目录 | 符合 Agent Skills 渐进披露结构（`SKILL.md` + `references/*.md`），避免长提示词稀释 |
 | **ChatGPT Custom GPT / Claude Project / Gemini Gem** | Instructions 贴 `system_prompt.md`（字数受限时贴 `persona_compact.md`）+ Knowledge 上传 `full_knowledge.md` | 无需部署代码，开箱即用 |
 | **飞书豆包工作伙伴 / Coze / Dify** | 提示词框贴 `persona_compact.md` 或 `system_prompt.md` + 技能上传 `<skill_name>.zip` + 知识库挂载 `full_knowledge.md` | 适合个人或团队群内 `@` 协同使用 |
-| **自建机器人 / 私有 API / 评测流水线** | 读取 `dist/bundle.json` 或 `dist/prompt_<domain>.md` | 结构化 JSON，便于程序化路由与回归评测 |
-
----
-
-## 离线回归评测与纠偏闭环
-
-- 在 `workspace/evals/cases.jsonl` 中维护 10–30 道最能体现“这个人怎么想”的难题。
-- 可配合开源 [Promptfoo](https://github.com/promptfoo/promptfoo) 跑回归对比：
-  ```bash
-  npx promptfoo eval -c workspace/evals/promptfooconfig.example.yaml
-  npx promptfoo view
-  ```
-- 实战中每发现一次“不像这个人”的回答，记入 `workspace/corrections/log.jsonl`，定期归并回 `profile/`、`domains/` 并升级为回归题。
+| **自建机器人 / 私有 API / Promptfoo** | 读取 `dist/bundle.json` 或 `dist/prompt_<domain>.md` | 结构化 JSON，便于程序化路由与外部评测集成 |
 
 ---
 
@@ -222,10 +224,24 @@ templates/                  # `mindskill init` 使用的通用脚手架与领域
 examples/
   product-strategist/       # 匿名非工程范本（产品战略顾问）
   senior-architect/         # 匿名工程专家范本（资深系统架构师）
-docs/architecture.md        # 架构设计、归属纯净性、信任边界与筛选漏斗说明
+docs/
+  architecture.md           # 架构设计、归属纯净性、信任边界与筛选漏斗说明
+  assets/                   # Studio UI 真实截图与 1280x640 Social Preview 封面图
 tests/                      # 单元测试（python3 -m unittest discover -s tests -v）
 workspace/                  # [.gitignored] 私有个人/目标人物语料、staging 与 dist 产物
 ```
+
+---
+
+## Roadmap
+
+- [x] Stage-1 确定性归属筛选器（`texts`、`transcript`/`SRT`/`VTT`、`obsidian`、`git`、`git-docs`、`lark`）
+- [x] 零硬编码中英双语多端编译器（`Agent Skill ZIP`、多端提示词、`bundle.json`）
+- [x] 内置 `validate` 自检、`eval`（确定性 + 在线 A/B 与回归 Diff）、`correct` 纠偏闭环与本地 `studio` UI
+- [ ] 一键流水线命令 `mindskill run --config sources.local.yaml`
+- [ ] 发布至 PyPI（支持 `pip install mindskill` / `uvx mindskill` 一行运行）
+- [ ] 更多数据源适配器（Notion 导出、X/Twitter 存档、微信导出、Substack/RSS）
+- [ ] 严格基于公开资料的高辨识度公开思想家蒸馏范本（附完整归属过滤报告）
 
 ---
 
@@ -235,6 +251,7 @@ workspace/                  # [.gitignored] 私有个人/目标人物语料、st
 python3 -m unittest discover -s tests -v
 python3 -m mindskill validate --workspace examples/product-strategist --strict
 python3 -m mindskill validate --workspace examples/senior-architect --strict
+python3 -m mindskill eval --workspace examples/senior-architect --dry-run
 ```
 
 ## 开源与伦理边界声明

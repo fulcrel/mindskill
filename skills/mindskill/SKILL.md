@@ -72,9 +72,16 @@ Read `workspace/staging/distill_prompt.md` and populate:
 - `workspace/cases/001-*.md` (3–6 desensitized decision cases)
 - `workspace/evals/cases.jsonl` (10–20 regression questions)
 
-### Step 5: Validate & Compile Multi-Platform Outputs
+### Step 5: Validate, Compile, Eval & Preview
 ```bash
 python3 -m mindskill validate --workspace workspace --strict
 python3 -m mindskill compile --workspace workspace
+python3 -m mindskill eval --workspace workspace --dry-run
+python3 -m mindskill studio --workspace workspace
+```
+When real-world drift occurs, log and promote it into regression evals:
+```bash
+python3 -m mindskill correct add --workspace workspace --domain "<domain>" \
+  --prompt "<trigger>" --got "<wrong excerpt>" --expected "<real stance>" --principle "<rule>" --promote
 ```
 Deliver the generated artifacts under `workspace/dist/exports/` (`<skill_name>.zip`, `system_prompt.md`, `persona_compact.md`, `full_knowledge.md`) and `workspace/dist/bundle.json`.

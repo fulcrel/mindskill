@@ -10,6 +10,8 @@ from pathlib import Path
 from mindskill import (
     __version__,
     compile_bundle,
+    correct_log,
+    eval_runner,
     filter_git,
     filter_git_docs,
     filter_lark_export,
@@ -19,6 +21,7 @@ from mindskill import (
     prepare_distill,
     pull_lark_sources,
     rank_candidates,
+    studio,
     validate_workspace,
 )
 
@@ -140,6 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
     prepare_distill.add_parser(subparsers)
     validate_workspace.add_parser(subparsers)
     compile_bundle.add_parser(subparsers)
+    eval_runner.add_parser(subparsers)
+    correct_log.add_parser(subparsers)
+    studio.add_parser(subparsers)
     return parser
 
 
