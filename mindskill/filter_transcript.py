@@ -1,9 +1,8 @@
-"""Stage-1 speaker-verified filter for interviews, podcasts, lectures, and generic chat transcripts."""
+"""Stage-1 speaker-verified filter for interviews, podcasts, lectures, subtitles (SRT/VTT), and chat transcripts."""
 
 from __future__ import annotations
 
 import argparse
-import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -28,6 +27,11 @@ SPEAKER_LINE_RE = re.compile(
     r"^\s*(?:\[\d{1,2}:\d{2}(?::\d{2})?\]\s*)?"
     r"(?:\*\*)?([^\n:：\*]{1,40})(?:\*\*)?\s*[:：]\s*(.*)$"
 )
+SUBTITLE_TIMING_RE = re.compile(
+    r"^\s*\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}\s*-->\s*\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}"
+)
+VTT_VOICE_RE = re.compile(r"<v(?:\.[^>\s]+)*\s+([^>]+)>(.*?)(?:</v>|$)", re.DOTALL)
+HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def parse_text_transcript(text: str, source_name: str = "transcript") -> list[dict]:
@@ -58,7 +62,6 @@ def parse_text_transcript(text: str, source_name: str = "transcript") -> list[di
             if current_speaker is not None and current_lines:
                 current_lines.append("")
             continue
-        # Avoid mistaking URLs or markdown headings for speaker labels
         if line.lstrip().startswith(("#", "http://", "https://", "-", "* ", ">")):
             if current_speaker is not None:
                 current_lines.append(line.strip())
@@ -67,7 +70,6 @@ def parse_text_transcript(text: str, source_name: str = "transcript") -> list[di
         if match:
             candidate_speaker = match.group(1).strip()
             rest = match.group(2).strip()
-            # Reject likely URLs or key-value metadata inside body text
             if "http" in candidate_speaker.lower() or len(candidate_speaker.split()) > 5:
                 if current_speaker is not None:
                     current_lines.append(line.strip())
@@ -83,21 +85,128 @@ def parse_text_transcript(text: str, source_name: str = "transcript") -> list[di
     return turns
 
 
-def load_transcript_turns(inputs: list[Path], fmt: str = "auto") -> list[dict]:
+def parse_subtitle_transcript(
+    text: str,
+    source_name: str = "subtitle",
+    default_speaker: str | None = None,
+    merge_chunk_chars: int = 800,
+) -> list[dict]:
+    """Parse SRT or WebVTT subtitles into merged speaker turns.
+
+    Supports:
+    - WebVTT `<v Speaker Name>...</v>` voice tags
+    - Inline `Speaker Name: utterance` cue prefixes
+    - Solo talks/podcasts without speaker labels when `default_speaker` is provided
+    """
+    cleaned_raw = text.lstrip("\ufeff")
+    blocks = re.split(r"\r?\n\s*\r?\n", cleaned_raw)
+    raw_cues: list[tuple[str | None, str, str | None]] = []
+
+    for block in blocks:
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if not lines:
+            continue
+        if lines[0].upper().startswith(("WEBVTT", "NOTE", "STYLE", "REGION")):
+            continue
+
+        timing_idx = -1
+        for i, line in enumerate(lines):
+            if SUBTITLE_TIMING_RE.match(line):
+                timing_idx = i
+                break
+        if timing_idx == -1 or timing_idx + 1 >= len(lines):
+            continue
+
+        timestamp = lines[timing_idx].split("-->")[0].strip()
+        cue_text = " ".join(lines[timing_idx + 1 :]).strip()
+        if not cue_text:
+            continue
+
+        speaker: str | None = None
+        vtt_match = VTT_VOICE_RE.search(cue_text)
+        if vtt_match:
+            speaker = vtt_match.group(1).strip()
+            cue_text = HTML_TAG_RE.sub("", vtt_match.group(2)).strip()
+        else:
+            cue_text = HTML_TAG_RE.sub("", cue_text).strip()
+            sp_match = SPEAKER_LINE_RE.match(cue_text)
+            if sp_match and "http" not in sp_match.group(1).lower() and len(sp_match.group(1).split()) <= 5:
+                speaker = sp_match.group(1).strip()
+                cue_text = sp_match.group(2).strip()
+
+        if cue_text:
+            raw_cues.append((speaker, cue_text, timestamp))
+
+    turns: list[dict] = []
+    active_speaker: str | None = None
+    active_ts: str | None = None
+    buf: list[str] = []
+    buf_len = 0
+
+    def flush() -> None:
+        nonlocal active_speaker, active_ts, buf, buf_len
+        if active_speaker and buf:
+            turns.append(
+                {
+                    "conversation_id": source_name,
+                    "turn_index": len(turns),
+                    "timestamp": active_ts,
+                    "speaker": active_speaker,
+                    "content": " ".join(buf).strip(),
+                }
+            )
+        buf = []
+        buf_len = 0
+
+    for cue_speaker, cue_text, ts in raw_cues:
+        resolved_speaker = cue_speaker or active_speaker or default_speaker
+        if not resolved_speaker:
+            continue
+        # Start a new turn on speaker change or when a solo monologue exceeds chunk budget at sentence end
+        if active_speaker is not None and resolved_speaker != active_speaker:
+            flush()
+            active_speaker = resolved_speaker
+            active_ts = ts
+        elif active_speaker is None:
+            active_speaker = resolved_speaker
+            active_ts = ts
+        elif buf_len >= merge_chunk_chars and buf and buf[-1].endswith(("。", "？", "！", ".", "?", "!")):
+            flush()
+            active_ts = ts
+
+        buf.append(cue_text)
+        buf_len += len(cue_text)
+
+    flush()
+    return turns
+
+
+def load_transcript_turns(
+    inputs: list[Path],
+    fmt: str = "auto",
+    default_speaker: str | None = None,
+) -> list[dict]:
     files: list[Path] = []
     for entry in inputs:
         if entry.is_file():
             files.append(entry)
         elif entry.is_dir():
             for path in sorted(entry.rglob("*")):
-                if path.is_file() and path.suffix.lower() in {".txt", ".md", ".markdown", ".jsonl"}:
+                if path.is_file() and path.suffix.lower() in {".txt", ".md", ".markdown", ".jsonl", ".srt", ".vtt"}:
                     files.append(path)
 
     turns: list[dict] = []
     for path in files:
         mode = fmt
         if mode == "auto":
-            mode = "jsonl" if path.suffix.lower() == ".jsonl" else "text"
+            suffix = path.suffix.lower()
+            if suffix == ".jsonl":
+                mode = "jsonl"
+            elif suffix in {".srt", ".vtt"}:
+                mode = "subtitle"
+            else:
+                mode = "text"
+
         if mode == "jsonl":
             rows = load_jsonl(path)
             for idx, row in enumerate(rows):
@@ -106,6 +215,7 @@ def load_transcript_turns(inputs: list[Path], fmt: str = "auto") -> list[dict]:
                     or row.get("author")
                     or row.get("sender")
                     or row.get("name")
+                    or default_speaker
                     or ""
                 ).strip()
                 content = str(row.get("content") or row.get("text") or "").strip()
@@ -121,6 +231,12 @@ def load_transcript_turns(inputs: list[Path], fmt: str = "auto") -> list[dict]:
                             "source_file": path.name,
                         }
                     )
+        elif mode == "subtitle":
+            raw = path.read_text(encoding="utf-8")
+            parsed = parse_subtitle_transcript(raw, source_name=path.stem, default_speaker=default_speaker)
+            for turn in parsed:
+                turn["source_file"] = path.name
+            turns.extend(parsed)
         else:
             raw = path.read_text(encoding="utf-8")
             parsed = parse_text_transcript(raw, source_name=path.stem)
@@ -222,11 +338,16 @@ def filter_transcript_turns(
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
     p = subparsers.add_parser(
         "filter-transcript",
-        help="Extract a target speaker's utterances from interviews, podcasts, or chat logs (isolating others as context_only).",
+        help="Extract a target speaker's utterances from interviews, podcasts, subtitles (SRT/VTT), or chat logs.",
     )
-    p.add_argument("--input", action="append", required=True, type=Path, help="Transcript file or directory (repeatable)")
+    p.add_argument("--input", action="append", required=True, type=Path, help="Transcript/subtitle file or directory (repeatable)")
     p.add_argument("--speaker", action="append", required=True, help="Target speaker name/label to extract (repeatable)")
-    p.add_argument("--format", choices=["auto", "text", "jsonl"], default="auto")
+    p.add_argument("--format", choices=["auto", "text", "jsonl", "subtitle"], default="auto")
+    p.add_argument(
+        "--default-speaker",
+        default=None,
+        help="Fallback speaker label for solo talk/lecture SRT/VTT subtitles that omit speaker tags",
+    )
     p.add_argument("--context-window", type=int, default=2)
     p.add_argument("--min-chars", type=int, default=40)
     p.add_argument("--preset", choices=["general", "engineering"], default="general")
@@ -237,7 +358,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
 
 
 def _run_cli(args: argparse.Namespace) -> None:
-    turns = load_transcript_turns(args.input, fmt=args.format)
+    turns = load_transcript_turns(args.input, fmt=args.format, default_speaker=args.default_speaker)
     kept, dropped = filter_transcript_turns(
         turns,
         target_speakers=args.speaker,

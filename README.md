@@ -1,55 +1,95 @@
 # MindSkill
 
-**通过一个人的真实语料，蒸馏可审计、可评测、跨平台的思维分身与 Agent Skill。**
+<p align="center">
+  <strong>Distill anyone's real writings, interviews, notes, or chat logs into an auditable, evaluable, portable AI persona and Agent Skill.</strong>
+</p>
 
-无论是蒸馏**你自己**（打造个人分身/第二大脑），还是蒸馏**某个人**（导师、领域专家、作家、创始人或历史人物的思维顾问），`MindSkill` 解决的是同一套核心难题：
+<p align="center">
+  <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-1. **语料污染与归属混淆**：只收严格归属目标人物的高信号原话与原作（文章/笔记目录、访谈逐字稿/播客/对话记录、Obsidian、Git 仓、飞书/Lark 文档与群聊），自动剔除剪藏、水词、重复与密钥，并将对话中的采访者/他人发言严格隔离为 `context_only`。
-2. **黑盒不可控与平台绑定**：不依赖模型微调或特定厂商平台，以本地纯 Markdown 作为唯一事实源，支持一键打包零依赖 LLM 提炼包（含无语料访谈提纲），并编译为跨平台的 **Agent Skill `.zip`（渐进披露）**、**完整/精简 System Prompt**、**知识库手册**与通用 `bundle.json`，配套离线回归评测与纠偏闭环。
+<p align="center">
+  <a href="https://github.com/heyudev/mindskill/actions/workflows/ci.yml"><img src="https://github.com/heyudev/mindskill/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero Dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
+</p>
 
-- **零第三方 Python 依赖**：仅需 Python 3.10+ 标准库即可运行，不绑定任何大模型 API。
-- **零硬编码人格**：编译器不夹带任何预设人物或行业原则，所有产物严格从目标人物自己的 `persona.yaml` 与 `profile/` 动态编译生成。
-- **物理隔离隐私边界**：工作区（`workspace/`、`raw/`、`staging/`、`dist/`、`*.local.yaml`）默认 `.gitignore`，筛选期与编译期双层密钥扫描阻断。
+Whether you are distilling **yourself** (a personal second brain / work twin) or **someone else** (a mentor, domain expert, writer, founder, or public thinker), `MindSkill` solves the same two root failures of persona prompting:
+
+1. **Corpus pollution & attribution drift**: strictly extracts high-signal words actually authored or spoken by the target person (articles, essays, books, interview/podcast transcripts, `.srt`/`.vtt` subtitles, Obsidian vaults, Git repos, Feishu/Lark docs & chats). Clippings, filler acknowledgements, duplicates, and secrets are stripped automatically; other speakers are strictly isolated as `context_only`.
+2. **Black-box drift & platform lock-in**: no fine-tuning and no vendor lock-in. Plain Markdown files are the single source of truth, compiled with zero hardcoded persona rules into progressive-disclosure **Agent Skill `.zip`**, **System Prompts** (full & compact), **Knowledge Manuals**, and **`bundle.json`**, backed by offline regression evals and a correction loop.
 
 ---
 
-## 核心流程
+## Before vs. After (What Distillation Actually Changes)
 
-```text
-[离线蒸馏面 · 本地受控，严禁入库]
-  文章/书摘/笔记 (filter-texts) ──┐
-  访谈/播客/对话 (filter-transcript) ┼─> Stage 1 归属校验 + 噪音过滤 + 密钥扫描 ─> staging/*.jsonl
-  Obsidian / Git / 飞书(Lark)   ──┘                                                   │
-                                                                                      ▼
-                                                                  Stage 2 信号密度排序 (mindskill rank)
-                                                                                      │
-                                                                                      ▼
-                                                   Stage 3 提炼任务包/访谈提纲 (mindskill prepare-distill)
-                                                   发给任意 LLM/Agent 或人工提炼 ─> profile/ + domains/ + cases/
-                                                                                      │
-                                                                     evals/ 离线回归评测 ◄─┘
-                                                                                      │
-                                                                  mindskill compile ──┴─> dist/
-                                                                                            ├─ bundle.json（通用 Bot/API）
-                                                                                            ├─ prompt_<domain>.md
-                                                                                            └─ exports/
-                                                                                                 ├─ persona_compact.md（短提示词框）
-                                                                                                 ├─ system_prompt.md（完整系统提示词）
-                                                                                                 ├─ full_knowledge.md（完整知识手册）
-                                                                                                 ├─ knowledge_cases.md（脱敏案例库）
-                                                                                                 ├─ SKILL.md（单文件技能）
-                                                                                                 └─ <skill_name>.zip（渐进披露 Skill 包）
+> **Question**: *"We interviewed 15 target users about our prototype and everyone said it looks great and they'd try it. Should we start building?"*
+
+| Generic LLM Reply | MindSkill Persona (`examples/product-strategist`) |
+|---|---|
+| *"That's very encouraging feedback! User validation is a great first step. You can proceed to MVP development while continuing to gather iterative feedback and refine your product roadmap."* | *"Polite praise in interviews is not demand evidence. What makeshift workaround (spreadsheets, chat groups, outsourcing) are they using today, and how much pain does it actually cost them? Before writing code, test one real commitment—workflow swap, pilot fee, or pre-order—for a single high-frequency pain point."* |
+
+---
+
+## Why MindSkill vs. Other Approaches
+
+| Approach | Attribution Purity | Auditability & Edits | Cross-Platform Portability | Regression Testing |
+|---|---|---|---|---|
+| **Hand-written Prompt** | Depends on memory | High, but shallow & drifts | Medium | Rarely tested |
+| **Full-Dump RAG** | Low (mixes clippings & others' messages) | Low (black-box retrieval) | Low (tied to vector store) | Hard to diagnose |
+| **Fine-Tuning (LoRA/SFT)** | Expensive to clean | Opaque weights | Locked to one base model | High cost per iteration |
+| **MindSkill** | **Deterministic Stage-1 verification + `context_only` isolation** | **100% plain Markdown + Git** | **One compile -> Agent Skill ZIP, GPT/Claude/Gemini, Bots, JSON** | **Built-in `validate` + Promptfoo regression evals** |
+
+---
+
+## Pipeline Overview
+
+```mermaid
+flowchart LR
+    subgraph Local["Offline Distillation (Local & Git-Ignored)"]
+        S["Sources<br/>Texts · Transcripts · SRT/VTT<br/>Obsidian · Git · Feishu/Lark"] --> F["Stage 1: Verify & Filter<br/>Attribution · Noise · Secrets"]
+        F --> R["Stage 2: Signal Ranking<br/>mindskill rank"]
+        R --> P["Stage 3: LLM Prompt Pack / Interview<br/>mindskill prepare-distill"]
+        P --> M["Curated Markdown Assets<br/>profile/ · domains/ · cases/ · evals/"]
+        M --> V["mindskill validate<br/>Schema · Placeholders · Secrets"]
+        V --> C["mindskill compile<br/>Zero Hardcoded Persona Rules"]
+    end
+
+    C --> E1["Agent Skill ZIP<br/>Claude Code · Cursor · Codex · Antigravity"]
+    C --> E2["System & Compact Prompts<br/>ChatGPT · Claude · Gemini · Work Partner"]
+    C --> E3["bundle.json & Domain Prompts<br/>Custom Bots · APIs · Promptfoo"]
 ```
 
+- **Zero third-party Python dependencies**: runs on Python 3.10+ standard library only; brings your own LLM/Agent.
+- **Zero hardcoded personas & bilingual engine**: supports both English (`en`) and Chinese (`zh`, auto-detected or pinned via `language` in `persona.yaml` / `--lang`).
+- **Privacy by default**: `workspace/`, `raw/`, `staging/`, `dist/`, and `*.local.yaml` are `.gitignore`d, with secret scanning across filtering, prompt packaging, validation, and compilation.
+
 ---
 
-## 快速开始（3 分钟跑通）
+## Quick Start (3 Minutes)
 
-### 1. 直接编译内置匿名范本体验产物
+### 1. Clone or Install
 
-仓库内置两份完全匿名化的参考范本（覆盖工程与非工程两类人物）：
-- [examples/product-strategist/](examples/product-strategist/)：非工程人物范本（产品战略顾问）
-- [examples/senior-architect/](examples/senior-architect/)：工程专家范本（资深系统架构师）
+```bash
+git clone https://github.com/heyudev/mindskill.git
+cd mindskill
+
+# Optional editable CLI install (or invoke via `python3 -m mindskill`)
+pip install -e . --no-build-isolation
+```
+
+Or install directly from GitHub:
+
+```bash
+pip install "git+https://github.com/heyudev/mindskill.git"
+```
+
+### 2. Try Compiling a Built-In Showcase
+
+Two fully anonymized showcases are included out of the box:
+- [examples/product-strategist/](examples/product-strategist/) — Non-engineering persona (Product Strategist)
+- [examples/senior-architect/](examples/senior-architect/) — Engineering persona (Senior Systems Architect)
 
 ```bash
 python3 -m mindskill compile \
@@ -57,47 +97,51 @@ python3 -m mindskill compile \
   --out-dir /tmp/mindskill-demo
 ```
 
-产物生成在 `/tmp/mindskill-demo/exports/`，包含可直接上传的 `product-strategist-advisor.zip`、`system_prompt.md`、`persona_compact.md` 与 `full_knowledge.md`。
+Outputs are written to `/tmp/mindskill-demo/exports/`: `product-strategist-advisor.zip`, `system_prompt.md`, `persona_compact.md`, `SKILL.md`, and `full_knowledge.md`.
 
-### 2. 初始化目标人物的私有工作区
+### 3. Zero-Code Shortcut: Let Your AI Agent Drive MindSkill
 
+MindSkill ships with its own Agent Skill at [skills/mindskill/SKILL.md](skills/mindskill/SKILL.md). Copy `skills/mindskill/` into your Claude Code / Cursor / Codex / Antigravity skills folder and ask:
+
+> *"Use the `mindskill` skill to distill `<Person Name>` from `<path to essays / transcripts / notes>` into `./workspace`, validate it, and compile the final exports."*
+
+### 4. Manual Step-by-Step Pipeline
+
+#### Step 1: Initialize a Private Workspace
 ```bash
-# 通用人物模板（默认，不限行业/领域）
+# General persona template (domain-agnostic, default)
 python3 -m mindskill init \
   --workspace workspace \
-  --name "目标人物称呼" \
+  --name "Target Person" \
   --skill-name "target-mindskill" \
-  --role-summary "一句话概括这个人的专长、视角与适用场景"
+  --role-summary "Core expertise, worldview, and primary use cases" \
+  --lang en
 
-# 若蒸馏的是软件/架构工程师，可选工程预设（含架构决策与技术写作领域模板）
+# Optional engineering preset (architecture & technical writing domain templates)
 python3 -m mindskill init --workspace workspace --preset engineering
 ```
 
-### 3. 筛选目标人物的真实语料（按需任选一种或多种）
+#### Step 2: Filter Verified Source Material (Pick Any Combination)
 
-所有筛选器都支持 `--preset general|engineering`（默认 `general`，Git 系列默认 `engineering`）以及 `--keywords-file` 自定义领域词表：
+Every filter supports `--preset general|engineering` and `--keywords-file <path>` for custom domain vocabulary:
 
 ```bash
-# 1) 通用文章 / 博客存档 / 书摘 / 笔记目录（Markdown / TXT）
-python3 -m mindskill filter-texts \
-  --input "/path/to/articles" \
-  --author "目标人物名字"
+# 1) Articles, essays, blog archives, book notes (.md / .txt)
+python3 -m mindskill filter-texts --input "/path/to/articles" --author "Target Person"
 
-# 2) 访谈逐字稿 / 播客转写 / 对话记录（支持 "说话人: 内容" 文本与 JSONL，自动隔离他人发言为 context_only）
-python3 -m mindskill filter-transcript \
-  --input "/path/to/interviews" \
-  --speaker "目标人物"
+# 2) Interviews, podcasts, chat logs, or SRT/VTT subtitles (isolates other speakers into context_only)
+python3 -m mindskill filter-transcript --input "/path/to/interviews" --speaker "Target Person"
+# For solo talk/lecture .srt/.vtt subtitles without speaker tags:
+python3 -m mindskill filter-transcript --input "/path/to/talk.srt" --speaker "Target Person" --default-speaker "Target Person"
 
-# 3) 本地 Obsidian 笔记库（自动剔除剪藏、链接堆砌、过短碎片、他人 author 与含密钥文件）
-python3 -m mindskill filter-obsidian \
-  --vault "/path/to/Obsidian" \
-  --author "目标人物名字"
+# 3) Obsidian Vault
+python3 -m mindskill filter-obsidian --vault "/path/to/Obsidian" --author "Target Person"
 
-# 4) Git 仓提交记录与主笔 Markdown 文档（按 --author 严格校验）
+# 4) Git commits & primary-authored Markdown docs
 python3 -m mindskill filter-git --repo "/path/to/repos" --author "target@example.com" --since "2024-01-01"
 python3 -m mindskill filter-git-docs --repo "/path/to/repos" --author "target@example.com"
 
-# 5) 飞书/Lark 文档与群聊（可选：通过 lark-cli 拉取或对导出 JSONL 离线过滤）
+# 5) Feishu / Lark docs & IM (optional: live pull via lark-cli or offline JSONL filter)
 python3 -m mindskill pull-lark --target-id "ou_target_open_id" --space-id "<wiki_space_id>"
 python3 -m mindskill filter-lark \
   --mode im \
@@ -107,84 +151,74 @@ python3 -m mindskill filter-lark \
   --report workspace/staging/lark_im_report.json
 ```
 
-### 4. 信号密度排序并生成提炼任务包
-
+#### Step 3: Rank & Package into an LLM Distillation Pack (or Interview Guide)
 ```bash
-# 按判断、取舍与观点信号密度排序
 python3 -m mindskill rank --staging-dir workspace/staging --top 15
+python3 -m mindskill prepare-distill --workspace workspace --lang en
 
-# 一键打包成可直接发给任意 LLM / AI Agent 的结构化提炼提示词（自动做密钥守卫）
-python3 -m mindskill prepare-distill --workspace workspace
+# Sparse written corpus? Generate a 12-question structured deep interview guide instead:
+python3 -m mindskill prepare-distill --workspace workspace --interview --lang en
 ```
 
-- 如果目标人物现成文字较少，也可以直接生成结构化访谈提纲：
-  ```bash
-  python3 -m mindskill prepare-distill --workspace workspace --interview
-  ```
-- 将生成的 `workspace/staging/distill_prompt.md` 发给手头的任意大模型或 Agent，把审校后的结果写入 `workspace/profile/`、`workspace/domains/`、`workspace/cases/` 与 `workspace/evals/cases.jsonl`。
-- 如希望完全手工定制短提示词，可在 `workspace/profile/compact.md` 编写精简版，编译时会自动优先使用；未提供时由编译器从 `profile/` 动态提炼生成。
+Feed `workspace/staging/distill_prompt.md` to any LLM or AI Agent, review the evidence-cited drafts, and save them into `workspace/profile/`, `workspace/domains/`, `workspace/cases/`, and `workspace/evals/cases.jsonl`. (Optional: add `workspace/profile/compact.md` to hand-craft the compact prompt instead of auto-extracting it.)
 
-### 5. 编译为多端可用产物
-
+#### Step 4: Validate & Compile
 ```bash
+python3 -m mindskill validate --workspace workspace --strict
 python3 -m mindskill compile --workspace workspace
 ```
 
 ---
 
-## 如何导入不同 AI 平台与运行载体
+## Importing Compiled Outputs Across Platforms
 
-| 目标载体 | 推荐使用的编译产物（位于 `dist/exports/`） | 说明 |
+| Target Platform | Recommended Artifacts (`dist/exports/`) | Notes |
 |---|---|---|
-| **Claude Code / Cursor / Codex / Antigravity** | 解压 `<skill_name>.zip` 到本地 skills 目录 | 符合 Agent Skills 渐进披露结构（`SKILL.md` + `references/*.md`），避免长提示词稀释 |
-| **ChatGPT Custom GPT / Claude Project / Gemini Gem** | Instructions 贴 `system_prompt.md`（字数受限时贴 `persona_compact.md`）+ Knowledge 上传 `full_knowledge.md` | 无需部署代码，开箱即用 |
-| **飞书豆包工作伙伴 / Coze / Dify** | 提示词框贴 `persona_compact.md` 或 `system_prompt.md` + 技能上传 `<skill_name>.zip` + 知识库挂载 `full_knowledge.md` | 适合个人或团队群内 `@` 协同使用 |
-| **自建机器人 / 私有 API / 评测流水线** | 读取 `dist/bundle.json` 或 `dist/prompt_<domain>.md` | 结构化 JSON，便于程序化路由与回归评测 |
+| **Claude Code / Cursor / Codex / Antigravity** | Unzip `<skill_name>.zip` into your local skills directory | Progressive-disclosure Agent Skill (`SKILL.md` + `references/*.md`) |
+| **ChatGPT Custom GPT / Claude Project / Gemini Gem** | Paste `system_prompt.md` (or `persona_compact.md` for short boxes) + upload `full_knowledge.md` | Zero code, works immediately |
+| **Feishu Work Partner / Coze / Dify** | Paste `persona_compact.md` or `system_prompt.md` + upload `<skill_name>.zip` + attach `full_knowledge.md` | Ideal for private chat or team group `@` mentions |
+| **Custom Bots / APIs / Eval Pipelines** | Read `dist/bundle.json` or `dist/prompt_<domain>.md` | Structured JSON for programmatic routing |
 
 ---
 
-## 离线回归评测与纠偏闭环
+## Offline Regression Evals & Correction Loop
 
-- 在 `workspace/evals/cases.jsonl` 中维护 10–30 道最能体现“这个人怎么想”的难题。
-- 可配合开源 [Promptfoo](https://github.com/promptfoo/promptfoo) 跑回归对比：
+- Maintain 10–30 realistic hard questions in `workspace/evals/cases.jsonl` (`id`, `domain`, `prompt`, `must_hit`, `must_avoid`, `reference_stance`).
+- Run offline regression suites with [Promptfoo](https://github.com/promptfoo/promptfoo):
   ```bash
   npx promptfoo eval -c workspace/evals/promptfooconfig.example.yaml
   npx promptfoo view
   ```
-- 实战中每发现一次“不像这个人”的回答，记入 `workspace/corrections/log.jsonl`，定期归并回 `profile/`、`domains/` 并升级为回归题。
+- Whenever the persona drifts in real usage, log the miss in `workspace/corrections/log.jsonl`, merge the underlying rule back into `profile/` or `domains/`, and promote the case into `evals/cases.jsonl`.
 
 ---
 
-## 仓库结构
+## Repository Layout
 
 ```text
-mindskill/                  # 核心 Python 标准库包与 CLI
-templates/                  # `mindskill init` 使用的通用脚手架与领域预设（presets/engineering）
+mindskill/                  # Zero-dependency Python standard-library package & CLI
+skills/mindskill/           # Built-in Agent Skill so AI Agents can drive MindSkill end-to-end
+templates/                  # Default domain-agnostic templates + presets/engineering
 examples/
-  product-strategist/       # 匿名非工程范本（产品战略顾问）
-  senior-architect/         # 匿名工程专家范本（资深系统架构师）
-docs/architecture.md        # 架构设计、归属纯净性、信任边界与筛选漏斗说明
-tests/                      # 单元测试（python3 -m unittest discover -s tests -v）
-workspace/                  # [.gitignored] 私有个人/目标人物语料、staging 与 dist 产物
+  product-strategist/       # Anonymized non-engineering showcase
+  senior-architect/         # Anonymized engineering showcase
+docs/architecture.md        # Architecture, attribution purity, trust boundaries & funnel design
+tests/                      # Unit tests (`python3 -m unittest discover -s tests -v`)
+workspace/                  # [.gitignored] Private subject corpus, staging & compiled dist
 ```
 
 ---
 
-## 验证与开发
+## Development & Verification
 
 ```bash
 python3 -m unittest discover -s tests -v
+python3 -m mindskill validate --workspace examples/product-strategist --strict
+python3 -m mindskill validate --workspace examples/senior-architect --strict
 ```
 
-可选以可编辑模式安装 CLI 命令 `mindskill`：
+## Open-Source & Ethics Notice
 
-```bash
-pip install -e . --no-build-isolation
-mindskill --help
-```
-
-## 开源与伦理边界声明
-
-- 本仓库仅包含通用蒸馏框架、空白模板与完全匿名化范本；任何人的原始笔记、代码提交、聊天导出与私密资料均**不应**提交进公开仓库。
-- **授权与透明性**：蒸馏他人的非公开语料（私人聊天、内部文档等）前请确保已获本人明确同意；基于公开资料蒸馏某个人时，请在 `profile/boundaries.md` 明确注明“仅用于视角参考与思维模拟，不代表本人官方立场”，不得用于冒充真人。
+- This repository contains only the generic distillation engine, blank templates, and anonymized examples. Never commit personal notes, private chats, or credentials to a public repository.
+- **Consent & Transparency**: Obtain explicit consent before distilling another person's non-public material. When distilling a public figure from public sources, state clearly in `profile/boundaries.md` that the persona is a perspective simulation and does not represent the real person's official stance.
 - License: [MIT](LICENSE)

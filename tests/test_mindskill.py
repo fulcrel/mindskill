@@ -12,9 +12,15 @@ from mindskill.filter_git_docs import extract_git_docs
 from mindskill.filter_lark_export import filter_lark_docs, filter_lark_im
 from mindskill.filter_obsidian import filter_obsidian_vault
 from mindskill.filter_texts import filter_text_corpus
-from mindskill.filter_transcript import filter_transcript_turns, load_transcript_turns, parse_text_transcript
+from mindskill.filter_transcript import (
+    filter_transcript_turns,
+    load_transcript_turns,
+    parse_subtitle_transcript,
+    parse_text_transcript,
+)
 from mindskill.prepare_distill import build_distill_prompt
 from mindskill.rank_candidates import decision_score, rank_staging_dir
+from mindskill.validate_workspace import validate_workspace
 
 
 class MindSkillPipelineTests(unittest.TestCase):
@@ -337,11 +343,119 @@ class MindSkillPipelineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_bundle(legacy_ws, legacy_ws / "dist")
 
+    def test_subtitle_vtt_and_srt_parsing(self) -> None:
+        vtt_sample = """WEBVTT
+
+00:00:01.000 --> 00:00:04.000
+<v Host>What is your first principle when choosing a strategy?</v>
+
+00:00:04.500 --> 00:00:09.000
+<v Elena>My core principle is simple: always verify the downside boundary before chasing upside.</v>
+
+00:00:09.200 --> 00:00:13.000
+<v Elena>Instead of copying competitors, focus on one irreversible constraint that matters.</v>
+"""
+        vtt_turns = parse_subtitle_transcript(vtt_sample, source_name="ep1")
+        self.assertEqual(len(vtt_turns), 2)
+        self.assertEqual(vtt_turns[0]["speaker"], "Host")
+        self.assertEqual(vtt_turns[1]["speaker"], "Elena")
+        kept_vtt, _ = filter_transcript_turns(vtt_turns, target_speakers=["Elena"], min_chars=30)
+        self.assertEqual(len(kept_vtt), 1)
+        self.assertEqual(kept_vtt[0]["context_only"][0]["role"], "other_context_only")
+
+        srt_solo = """1
+00:00:01,000 --> 00:00:04,000
+First principle thinking starts with testing your hidden assumptions.
+
+2
+00:00:04,500 --> 00:00:08,500
+Most mistakes come from skipping the trade-off analysis under real constraints.
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            srt_path = Path(tmp) / "keynote.srt"
+            srt_path.write_text(srt_solo, encoding="utf-8")
+            turns = load_transcript_turns([srt_path], default_speaker="Elena")
+            self.assertEqual(len(turns), 1)
+            self.assertEqual(turns[0]["speaker"], "Elena")
+            kept_srt, _ = filter_transcript_turns(turns, target_speakers=["Elena"], min_chars=30)
+            self.assertEqual(len(kept_srt), 1)
+            self.assertGreater(kept_srt[0]["signal_keyword_count"], 0)
+
+    def test_english_compile_and_prepare_distill_have_zero_chinese_framing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "en-persona"
+            init_workspace(
+                ws,
+                name="Ada Mentor",
+                skill_name="ada-mentor-skill",
+                role_summary="Essayist and strategy advisor focused on clear writing and trade-offs",
+                language="en",
+            )
+            (ws / "profile" / "worldview.md").write_text(
+                "# Worldview\n- **Test assumptions early**: prefer small irreversible-risk checks over grand plans.\n",
+                encoding="utf-8",
+            )
+            (ws / "profile" / "heuristics.md").write_text(
+                "# Heuristics\n1. Isolate the single decisive constraint before comparing options.\n",
+                encoding="utf-8",
+            )
+            (ws / "profile" / "style.md").write_text(
+                "# Style\n- Lead with the conclusion in plain, concrete English.\n",
+                encoding="utf-8",
+            )
+            (ws / "profile" / "boundaries.md").write_text(
+                "# Boundaries\n- Simulated perspective based on public essays; does not represent Ada's official stance.\n",
+                encoding="utf-8",
+            )
+            (ws / "domains" / "decision-making.md").write_text(
+                "# Strategy Review\n- Check hidden assumptions and downside boundaries.\n",
+                encoding="utf-8",
+            )
+            (ws / "domains" / "writing-and-expression.md").unlink()
+
+            bundle = compile_bundle(ws, ws / "dist")
+            self.assertEqual(bundle["language"], "en")
+            for rel in (
+                "exports/persona_compact.md",
+                "exports/system_prompt.md",
+                "exports/ada-mentor-skill/SKILL.md",
+            ):
+                content = (ws / "dist" / rel).read_text(encoding="utf-8")
+                self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in content), f"Unexpected CJK in {rel}")
+                self.assertIn("Ada Mentor", content)
+
+            interview_en, istats = build_distill_prompt(ws, interview_only=True, language="en")
+            self.assertEqual(istats["language"], "en")
+            self.assertIn("Structured Deep Interview Guide", interview_en)
+            self.assertFalse(any("\u4e00" <= ch <= "\u9fff" for ch in interview_en))
+
+    def test_validate_workspace_detects_clean_placeholders_and_errors(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        for example_name in ("product-strategist", "senior-architect"):
+            report = validate_workspace(repo_root / "examples" / example_name)
+            self.assertTrue(report["ok"], f"{example_name} failed: {report['errors']}")
+            self.assertEqual(report["warnings"], [], f"{example_name} warnings: {report['warnings']}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "fresh"
+            init_workspace(ws)
+            fresh_report = validate_workspace(ws)
+            self.assertTrue(fresh_report["ok"])
+            self.assertGreater(len(fresh_report["warnings"]), 0)
+
+            (ws / "evals" / "cases.jsonl").write_text("{bad json\n", encoding="utf-8")
+            bad_report = validate_workspace(ws)
+            self.assertFalse(bad_report["ok"])
+            self.assertTrue(any("invalid JSON" in e for e in bad_report["errors"]))
+
     def test_cli_parser_registers_all_commands(self) -> None:
         parser = build_parser()
         args = parser.parse_args(["filter-transcript", "--input", "demo.txt", "--speaker", "Alice"])
         self.assertEqual(args.command, "filter-transcript")
         self.assertEqual(args.speaker, ["Alice"])
+        vargs = parser.parse_args(["validate", "--workspace", "examples/product-strategist", "--strict"])
+        self.assertEqual(vargs.command, "validate")
+        self.assertTrue(vargs.strict)
 
 
 if __name__ == "__main__":
