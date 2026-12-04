@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/heyudev/mindskill/actions/workflows/ci.yml"><img src="https://github.com/heyudev/mindskill/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/heyudev/mindskill/releases"><img src="https://img.shields.io/github/v/release/heyudev/mindskill" alt="Release" /></a>
+  <a href="https://github.com/fulcrel/mindskill/actions/workflows/ci.yml"><img src="https://github.com/fulcrel/mindskill/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fulcrel/mindskill/releases"><img src="https://img.shields.io/github/v/release/fulcrel/mindskill" alt="Release" /></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero Dependencies" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
@@ -15,7 +15,7 @@
 <p align="center">
   <strong>English</strong> ·
   <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="https://heyudev.github.io/mindskill/">Live Interactive Studio Demo</a>
+  <a href="https://fulcrel.github.io/mindskill/">Live Interactive Studio Demo</a>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 ## 30-Second Quick Start
 
 ```bash
-git clone https://github.com/heyudev/mindskill.git && cd mindskill
+git clone https://github.com/fulcrel/mindskill.git && cd mindskill
 
 # 1. Run real Stage-1 attribution filtering on the built-in English sample corpus
 python3 -m mindskill filter-texts --input examples/product-strategist-en/sample_corpus/essays --author "Elena Vance" --out /tmp/ms_texts.jsonl --report /tmp/ms_texts_report.json
@@ -40,7 +40,7 @@ python3 -m mindskill compile --workspace examples/product-strategist-en --out-di
 python3 -m mindskill studio --workspace examples/product-strategist-en
 ```
 
-Or install directly as a CLI (`pip install "git+https://github.com/heyudev/mindskill.git"`), or drop [skills/mindskill/](skills/mindskill/SKILL.md) into **Claude Code / Cursor / Codex / Antigravity** and let your AI agent run the entire pipeline from a single prompt.
+Or install directly as a CLI (`pip install "git+https://github.com/fulcrel/mindskill.git"`), or drop [skills/mindskill/](skills/mindskill/SKILL.md) into **Claude Code / Cursor / Codex / Antigravity** and let your AI agent run the entire pipeline from a single prompt.
 
 ---
 
@@ -79,7 +79,7 @@ MindSkill treats persona drift like a software bug: check banned clichés (`must
 <p align="center">
   <img src="docs/assets/studio-evals.png" alt="MindSkill Studio — Regression Evals & Corrections Panel" width="100%" />
 </p>
-<p align="center"><sub>Screenshot generated from the reproducible offline fixture demo in <a href="https://heyudev.github.io/mindskill/#evals">Live Studio Demo (#evals)</a>.</sub></p>
+<p align="center"><sub>Screenshot generated from the reproducible offline fixture demo in <a href="https://fulcrel.github.io/mindskill/#evals">Live Studio Demo (#evals)</a>.</sub></p>
 
 ```bash
 # Dry-run eval coverage check (zero API calls, CI-friendly)

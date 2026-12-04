@@ -14,5 +14,10 @@ dependencies = []
 [project.scripts]
 mindskill = "mindskill.cli:main"
 
+[project.urls]
+Homepage = "https://fulcrel.github.io/mindskill/"
+Repository = "https://github.com/fulcrel/mindskill"
+Issues = "https://github.com/fulcrel/mindskill/issues"
+
 [tool.setuptools.packages.find]
 include = ["mindskill*"]

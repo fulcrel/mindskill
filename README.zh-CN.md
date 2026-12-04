@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/heyudev/mindskill/actions/workflows/ci.yml"><img src="https://github.com/heyudev/mindskill/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/heyudev/mindskill/releases"><img src="https://img.shields.io/github/v/release/heyudev/mindskill" alt="Release" /></a>
+  <a href="https://github.com/fulcrel/mindskill/actions/workflows/ci.yml"><img src="https://github.com/fulcrel/mindskill/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/fulcrel/mindskill/releases"><img src="https://img.shields.io/github/v/release/fulcrel/mindskill" alt="Release" /></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/dependencies-zero-brightgreen" alt="Zero Dependencies" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
@@ -15,7 +15,7 @@
 <p align="center">
   <a href="README.md">English</a> ·
   <strong>简体中文</strong> ·
-  <a href="https://heyudev.github.io/mindskill/">在线交互式 Studio 演示</a>
+  <a href="https://fulcrel.github.io/mindskill/">在线交互式 Studio 演示</a>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 ## 30 秒快速体验
 
 ```bash
-git clone https://github.com/heyudev/mindskill.git && cd mindskill
+git clone https://github.com/fulcrel/mindskill.git && cd mindskill
 
 # 1. 对内置示例语料实跑 Stage-1 归属校验与去噪漏斗
 python3 -m mindskill filter-texts --input examples/product-strategist-en/sample_corpus/essays --author "Elena Vance" --out /tmp/ms_texts.jsonl --report /tmp/ms_texts_report.json
@@ -40,7 +40,7 @@ python3 -m mindskill compile --workspace examples/senior-architect --out-dir /tm
 python3 -m mindskill studio --workspace examples/senior-architect
 ```
 
-也可以直接安装 CLI（`pip install "git+https://github.com/heyudev/mindskill.git"`），或把 [skills/mindskill/](skills/mindskill/SKILL.md) 放入 **Claude Code / Cursor / Codex / Antigravity** 的 skills 目录，一句话让 AI Agent 自动跑完整个蒸馏流程。
+也可以直接安装 CLI（`pip install "git+https://github.com/fulcrel/mindskill.git"`），或把 [skills/mindskill/](skills/mindskill/SKILL.md) 放入 **Claude Code / Cursor / Codex / Antigravity** 的 skills 目录，一句话让 AI Agent 自动跑完整个蒸馏流程。
 
 ---
 
@@ -79,7 +79,7 @@ python3 -m mindskill studio --workspace examples/senior-architect
 <p align="center">
   <img src="docs/assets/studio-evals.png" alt="MindSkill Studio — 回归评测与纠偏面板" width="100%" />
 </p>
-<p align="center"><sub>截图来自可复现的离线样本评测演示，可直接在 <a href="https://heyudev.github.io/mindskill/#evals">在线 Studio 演示 (#evals)</a> 中交互查看。</sub></p>
+<p align="center"><sub>截图来自可复现的离线样本评测演示，可直接在 <a href="https://fulcrel.github.io/mindskill/#evals">在线 Studio 演示 (#evals)</a> 中交互查看。</sub></p>
 
 ```bash
 # 零 API 调用自检题库覆盖率（适合放进 CI）
